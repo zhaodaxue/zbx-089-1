@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', Georgia, serif;
+  line-height: 1.6;
+  font-weight: 400;
+  color: #3d1f0f;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: #f5e6c4;
+}
+
+::selection {
+  background-color: #c65d2b;
+  color: #fff7e6;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(122, 62, 31, 0.06);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(122, 62, 31, 0.3);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(122, 62, 31, 0.5);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+@layer components {
+  .animate-in {
+    animation: var(--animate-in, fade-in 0.2s ease-out);
+  }
+}
+
+@layer base {
+  button {
+    font-family: inherit;
+  }
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+}
