@@ -23,10 +23,12 @@ export interface RenderCell {
   date: string;
   amTask?: TaskSlot;
   pmTask?: TaskSlot;
+  amDuplicateCount: number;
+  pmDuplicateCount: number;
   isToday: boolean;
 }
 
-export type ConflictType = 'TANK_DAILY_LIMIT' | 'OWNER_DAILY_LIMIT';
+export type ConflictType = 'TANK_DAILY_LIMIT' | 'OWNER_DAILY_LIMIT' | 'SLOT_DUPLICATE';
 
 export interface Conflict {
   type: ConflictType;
@@ -39,6 +41,7 @@ export interface Conflict {
 export const CONFLICT_TYPE_LABEL: Record<ConflictType, string> = {
   TANK_DAILY_LIMIT: '缸冲突',
   OWNER_DAILY_LIMIT: '人冲突',
+  SLOT_DUPLICATE: '时段重复',
 };
 
 export interface ExportRecord {

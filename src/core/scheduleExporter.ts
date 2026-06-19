@@ -28,6 +28,13 @@ export function exportWeeklyJSON(
   const endISO = toISODate(addDays(weekStart, 6));
   const weekTasks = tasks.filter((t) => t.date >= startISO && t.date <= endISO);
 
+  if (weekTasks.length === 0) {
+    return {
+      ok: false,
+      reason: '本周暂无翻槽任务，请先安排后再导出。',
+    };
+  }
+
   const conflicts = validateConflicts(weekTasks);
   if (conflicts.length > 0) {
     return {

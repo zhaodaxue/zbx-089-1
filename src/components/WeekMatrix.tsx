@@ -163,6 +163,7 @@ function RowFragment({
             <TaskBlock
               task={cell.amTask}
               position="AM"
+              duplicateCount={cell.amDuplicateCount}
               isHighlighted={highlightedSet.has(cell.amTask.id)}
               isConflict={conflictTaskIdSet.has(cell.amTask.id)}
               onClick={() => onSlotClick(tankId, cell.date, 'AM')}
@@ -172,6 +173,7 @@ function RowFragment({
             <TaskBlock
               task={cell.pmTask}
               position="PM"
+              duplicateCount={cell.pmDuplicateCount}
               isHighlighted={highlightedSet.has(cell.pmTask.id)}
               isConflict={conflictTaskIdSet.has(cell.pmTask.id)}
               onClick={() => onSlotClick(tankId, cell.date, 'PM')}

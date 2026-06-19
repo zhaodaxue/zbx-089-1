@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 interface Props {
   task: TaskSlot;
   position: 'AM' | 'PM';
+  duplicateCount: number;
   isHighlighted: boolean;
   isConflict: boolean;
   onClick: () => void;
@@ -14,10 +15,12 @@ interface Props {
 export default function TaskBlock({
   task,
   position,
+  duplicateCount,
   isHighlighted,
   isConflict,
   onClick,
 }: Props) {
+  const hasDuplicate = duplicateCount > 1;
   const { deleteTask } = useAppStore();
 
   const baseClass =
@@ -28,7 +31,9 @@ export default function TaskBlock({
 
   const colorClass = isConflict
     ? 'bg-gradient-to-br from-[#E86B5D] to-[#B03A2E] text-white ring-2 ring-[#B03A2E]/70'
-    : 'bg-gradient-to-br from-[#E8A165] to-[#C65D2B] text-white hover:brightness-105';
+    : hasDuplicate
+      ? 'bg-gradient-to-br from-[#D97706] to-[#92400E] text-white ring-2 ring-[#D97706]/70 animate-pulse'
+      : 'bg-gradient-to-br from-[#E8A165] to-[#C65D2B] text-white hover:brightness-105';
 
   const highlightClass = isHighlighted
     ? 'ring-4 ring-[#2E5946] ring-offset-1 scale-[1.03] z-10'
@@ -47,6 +52,11 @@ export default function TaskBlock({
     >
       <span className="text-base leading-none">{PERIOD_EMOJI[task.period]}</span>
       <span className="truncate flex-1 drop-shadow-sm">{task.owner}</span>
+      {hasDuplicate && (
+        <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-black/40 px-1 text-[10px] font-bold text-white shadow">
+          ×{duplicateCount}
+        </span>
+      )}
       <button
         onClick={handleDelete}
         className="opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/20 rounded p-0.5"

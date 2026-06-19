@@ -10,6 +10,18 @@ export default function TopBar() {
   const rangeLabel = `${weekStart.getFullYear()}.${weekStart.getMonth() + 1}.${weekStart.getDate()} – ${weekEnd.getMonth() + 1}.${weekEnd.getDate()}`;
   const hasConflicts = conflicts.length > 0;
 
+  const startISO = currentWeekStart;
+  const endISO = (() => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + 6);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  })();
+  const weekTasksCount = tasks.filter((t) => t.date >= startISO && t.date <= endISO).length;
+  const exportDisabled = hasConflicts || weekTasksCount === 0;
+
   const handlePrevWeek = () => setWeek(addWeeks(weekStart, -1));
   const handleNextWeek = () => setWeek(addWeeks(weekStart, 1));
   const handleThisWeek = () => setWeek(new Date());
@@ -69,9 +81,10 @@ export default function TopBar() {
 
           <button
             onClick={handleExport}
-            disabled={hasConflicts}
+            disabled={exportDisabled}
+            title={weekTasksCount === 0 ? '本周暂无任务，无法导出' : hasConflicts ? '存在冲突，无法导出' : '导出本周翻槽计划'}
             className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-md transition active:scale-95 ${
-              hasConflicts
+              exportDisabled
                 ? 'cursor-not-allowed bg-zinc-300 text-zinc-500'
                 : 'bg-gradient-to-br from-[#3A7B5C] to-[#2E5946] text-white shadow-[#2E5946]/30 hover:brightness-110'
             }`}
@@ -82,11 +95,15 @@ export default function TopBar() {
               <span className="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B03A2E] px-1 text-xs font-bold text-white shadow">
                 {conflicts.length}
               </span>
-            ) : tasks.length > 0 ? (
+            ) : weekTasksCount > 0 ? (
               <span className="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2E5946] px-1 text-xs font-bold text-white shadow">
                 OK
               </span>
-            ) : null}
+            ) : (
+              <span className="absolute -right-2 -top-2 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-400 px-1 text-[10px] font-bold text-white shadow">
+                空
+              </span>
+            )}
           </button>
         </div>
       </div>

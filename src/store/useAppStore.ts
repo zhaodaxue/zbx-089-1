@@ -13,6 +13,11 @@ interface SelectedCell {
   existingTaskId?: string;
 }
 
+interface SaveResult {
+  ok: boolean;
+  reason?: string;
+}
+
 interface AppState {
   currentWeekStart: string;
   tasks: TaskSlot[];
@@ -21,8 +26,8 @@ interface AppState {
   conflicts: Conflict[];
 
   setWeek: (d: Date) => void;
-  addTask: (t: Omit<TaskSlot, 'id'>) => void;
-  updateTask: (t: TaskSlot) => void;
+  addTask: (t: Omit<TaskSlot, 'id'>) => SaveResult;
+  updateTask: (t: TaskSlot) => SaveResult;
   deleteTask: (id: string) => void;
   selectCell: (cell: SelectedCell | null) => void;
   highlightTasks: (ids: string[]) => void;
@@ -84,8 +89,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   addTask: (t) => {
-    const task: TaskSlot = { ...t, id: genId() };
     const state = get();
+    const occupied = state.tasks.find(
+      (x) => x.tankId === t.tankId && x.date === t.date && x.period === t.period,
+    );
+    if (occupied) {
+      const periodLabel = t.period === 'AM' ? '上午' : '下午';
+      return {
+        ok: false,
+        reason: `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`,
+      };
+    }
+    const task: TaskSlot = { ...t, id: genId() };
     const tasks = [...state.tasks, task];
     set({
       tasks,
@@ -93,10 +108,25 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedCell: null,
     });
     persistState(get());
+    return { ok: true };
   },
 
   updateTask: (t) => {
     const state = get();
+    const occupied = state.tasks.find(
+      (x) =>
+        x.id !== t.id &&
+        x.tankId === t.tankId &&
+        x.date === t.date &&
+        x.period === t.period,
+    );
+    if (occupied) {
+      const periodLabel = t.period === 'AM' ? '上午' : '下午';
+      return {
+        ok: false,
+        reason: `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`,
+      };
+    }
     const tasks = state.tasks.map((x) => (x.id === t.id ? t : x));
     set({
       tasks,
@@ -104,6 +134,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedCell: null,
     });
     persistState(get());
+    return { ok: true };
   },
 
   deleteTask: (id) => {

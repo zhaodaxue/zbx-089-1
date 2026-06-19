@@ -66,10 +66,14 @@ export default function TaskEditorModal() {
       period,
       owner: owner.trim(),
     };
+    let result: { ok: boolean; reason?: string };
     if (existingTask) {
-      updateTask({ ...payload, id: existingTask.id });
+      result = updateTask({ ...payload, id: existingTask.id });
     } else {
-      addTask(payload);
+      result = addTask(payload);
+    }
+    if (!result.ok) {
+      alert(`无法保存：${result.reason}`);
     }
   };
 

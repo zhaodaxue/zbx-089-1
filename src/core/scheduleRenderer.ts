@@ -12,12 +12,12 @@ export function buildRenderMatrix(
     weekDates.push(toISODate(addDays(weekStart, i)));
   }
 
-  const taskMap = new Map<string, { am?: TaskSlot; pm?: TaskSlot }>();
+  const taskMap = new Map<string, { am: TaskSlot[]; pm: TaskSlot[] }>();
   for (const t of tasks) {
     const key = `${t.tankId}-${t.date}`;
-    const slot = taskMap.get(key) ?? {};
-    if (t.period === 'AM') slot.am = t;
-    else slot.pm = t;
+    const slot = taskMap.get(key) ?? { am: [], pm: [] };
+    if (t.period === 'AM') slot.am.push(t);
+    else slot.pm.push(t);
     taskMap.set(key, slot);
   }
 
@@ -32,8 +32,10 @@ export function buildRenderMatrix(
       row.push({
         tankId,
         date,
-        amTask: slot?.am,
-        pmTask: slot?.pm,
+        amTask: slot?.am?.[0],
+        pmTask: slot?.pm?.[0],
+        amDuplicateCount: slot?.am?.length ?? 0,
+        pmDuplicateCount: slot?.pm?.length ?? 0,
         isToday: isSameDay(dateObj, today),
       });
     }
