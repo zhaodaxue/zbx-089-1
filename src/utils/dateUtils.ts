@@ -48,3 +48,11 @@ export function getWeekdayIndex(d: Date): number {
   const day = d.getDay();
   return day === 0 ? 6 : day - 1;
 }
+
+export function getTodayISO(): string {
+  return toISODate(new Date());
+}
+
+export function isTodayISO(iso: string, todayISO?: string): boolean {
+  return iso === (todayISO ?? getTodayISO());
+}

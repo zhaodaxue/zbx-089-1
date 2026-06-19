@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Trash2, Check } from 'lucide-react';
+import { X, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDateCN, WEEKDAY_LABELS, fromISODate } from '@/utils/dateUtils';
 import { PERIOD_LABEL, PERIOD_EMOJI } from '@/types';
@@ -8,8 +8,16 @@ import type { Period } from '@/types';
 const DEFAULT_OWNERS = ['陈师傅', '李大伯', '王阿公', '赵叔', '孙师'];
 
 export default function TaskEditorModal() {
-  const { selectedCell, selectCell, addTask, updateTask, deleteTask, tasks } =
-    useAppStore();
+  const {
+    selectedCell,
+    selectCell,
+    addTask,
+    updateTask,
+    deleteTask,
+    tasks,
+    lastSaveError,
+    setLastSaveError,
+  } = useAppStore();
 
   const cell = selectedCell;
   const existingTask = useMemo(() => {
@@ -44,16 +52,31 @@ export default function TaskEditorModal() {
     return day === 0 ? 6 : day - 1;
   })();
 
-  const close = () => selectCell(null);
+  const close = () => {
+    setLastSaveError(null);
+    selectCell(null);
+  };
 
   const handleOwnerPick = (name: string) => {
     setOwner(name);
     setOwnerInput(name);
+    setLastSaveError(null);
   };
 
   const handleOwnerInputChange = (v: string) => {
     setOwnerInput(v);
     setOwner(v);
+    setLastSaveError(null);
+  };
+
+  const handleDateChange = (v: string) => {
+    setDate(v);
+    setLastSaveError(null);
+  };
+
+  const handlePeriodChange = (p: Period) => {
+    setPeriod(p);
+    setLastSaveError(null);
   };
 
   const canSubmit = !!date && !!period && !!owner.trim();
@@ -66,14 +89,10 @@ export default function TaskEditorModal() {
       period,
       owner: owner.trim(),
     };
-    let result: { ok: boolean; reason?: string };
     if (existingTask) {
-      result = updateTask({ ...payload, id: existingTask.id });
+      updateTask({ ...payload, id: existingTask.id });
     } else {
-      result = addTask(payload);
-    }
-    if (!result.ok) {
-      alert(`无法保存：${result.reason}`);
+      addTask(payload);
     }
   };
 
@@ -133,7 +152,7 @@ export default function TaskEditorModal() {
               <input
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => handleDateChange(e.target.value)}
                 className="flex-1 rounded-xl border-2 border-[#7A3E1F]/20 bg-white px-3 py-2.5 text-sm font-medium text-[#5A2E17] shadow-inner outline-none transition focus:border-[#7A3E1F]/50 focus:ring-4 focus:ring-[#7A3E1F]/10"
               />
               <div className="rounded-xl bg-[#7A3E1F]/10 px-3 py-2.5 text-sm font-semibold text-[#7A3E1F]">
@@ -152,7 +171,7 @@ export default function TaskEditorModal() {
                 return (
                   <button
                     key={p}
-                    onClick={() => setPeriod(p)}
+                    onClick={() => handlePeriodChange(p)}
                     className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-bold transition active:scale-95 ${
                       active
                         ? 'border-[#C65D2B] bg-gradient-to-br from-[#E8A165] to-[#C65D2B] text-white shadow-lg'
@@ -197,6 +216,18 @@ export default function TaskEditorModal() {
               className="w-full rounded-xl border-2 border-[#7A3E1F]/20 bg-white px-3 py-2.5 text-sm text-[#5A2E17] shadow-inner outline-none transition placeholder:text-[#7A3E1F]/35 focus:border-[#7A3E1F]/50 focus:ring-4 focus:ring-[#7A3E1F]/10"
             />
           </div>
+
+          {lastSaveError && (
+            <div className="flex items-start gap-2 rounded-xl border border-[#B03A2E]/40 bg-[#FDEAE6] p-3 shadow-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B03A2E]" />
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-bold text-[#B03A2E]">无法保存</div>
+                <p className="mt-0.5 text-sm leading-snug text-[#5A2E17]">
+                  {lastSaveError}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-[#7A3E1F]/15 bg-white/60 px-5 py-3">

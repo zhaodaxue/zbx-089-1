@@ -24,6 +24,9 @@ interface AppState {
   selectedCell: SelectedCell | null;
   highlightedTaskIds: string[];
   conflicts: Conflict[];
+  focusedConflictId: string | null;
+  conflictPanelOpen: boolean;
+  lastSaveError: string | null;
 
   setWeek: (d: Date) => void;
   addTask: (t: Omit<TaskSlot, 'id'>) => SaveResult;
@@ -32,11 +35,19 @@ interface AppState {
   selectCell: (cell: SelectedCell | null) => void;
   highlightTasks: (ids: string[]) => void;
   clearHighlight: () => void;
+  locateConflict: (conflictId: string | null) => void;
+  setConflictPanelOpen: (open: boolean) => void;
+  setLastSaveError: (msg: string | null) => void;
   hydrate: () => void;
 }
 
 function genId(): string {
   return `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function fromISOString(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
 function recomputeConflicts(tasks: TaskSlot[], weekStartISO: string): Conflict[] {
@@ -46,9 +57,8 @@ function recomputeConflicts(tasks: TaskSlot[], weekStartISO: string): Conflict[]
   return validateConflicts(weekTasks);
 }
 
-function fromISOString(s: string): Date {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, (m ?? 1) - 1, d ?? 1);
+function conflictIdOf(c: Conflict, index: number): string {
+  return `${c.type}-${c.date}-${index}`;
 }
 
 function persistState(state: Partial<AppState>): void {
@@ -73,18 +83,33 @@ function loadState(): { currentWeekStart?: string; tasks?: TaskSlot[] } | null {
   }
 }
 
+export function buildConflictIdMap(conflicts: Conflict[]): Map<string, Conflict> {
+  const map = new Map<string, Conflict>();
+  conflicts.forEach((c, i) => map.set(conflictIdOf(c, i), c));
+  return map;
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   currentWeekStart: toISODate(getMondayOf(new Date())),
   tasks: [],
   selectedCell: null,
   highlightedTaskIds: [],
   conflicts: [],
+  focusedConflictId: null,
+  conflictPanelOpen: false,
+  lastSaveError: null,
 
   setWeek: (d) => {
     const iso = toISODate(getMondayOf(d));
     const state = get();
     const conflicts = recomputeConflicts(state.tasks, iso);
-    set({ currentWeekStart: iso, conflicts });
+    set({
+      currentWeekStart: iso,
+      conflicts,
+      highlightedTaskIds: [],
+      focusedConflictId: null,
+      lastSaveError: null,
+    });
     persistState({ ...state, currentWeekStart: iso });
   },
 
@@ -95,10 +120,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     );
     if (occupied) {
       const periodLabel = t.period === 'AM' ? '上午' : '下午';
-      return {
-        ok: false,
-        reason: `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`,
-      };
+      const reason = `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`;
+      set({ lastSaveError: reason });
+      return { ok: false, reason };
     }
     const task: TaskSlot = { ...t, id: genId() };
     const tasks = [...state.tasks, task];
@@ -106,6 +130,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       tasks,
       conflicts: recomputeConflicts(tasks, state.currentWeekStart),
       selectedCell: null,
+      lastSaveError: null,
     });
     persistState(get());
     return { ok: true };
@@ -122,16 +147,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     );
     if (occupied) {
       const periodLabel = t.period === 'AM' ? '上午' : '下午';
-      return {
-        ok: false,
-        reason: `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`,
-      };
+      const reason = `第 ${t.tankId} 号缸 ${t.date} ${periodLabel} 已由「${occupied.owner}」安排，请选择其他时段或日期。`;
+      set({ lastSaveError: reason });
+      return { ok: false, reason };
     }
     const tasks = state.tasks.map((x) => (x.id === t.id ? t : x));
     set({
       tasks,
       conflicts: recomputeConflicts(tasks, state.currentWeekStart),
       selectedCell: null,
+      lastSaveError: null,
     });
     persistState(get());
     return { ok: true };
@@ -140,19 +165,56 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteTask: (id) => {
     const state = get();
     const tasks = state.tasks.filter((x) => x.id !== id);
+    const focusedStillValid = state.focusedConflictId
+      ? buildConflictIdMap(recomputeConflicts(tasks, state.currentWeekStart)).has(state.focusedConflictId)
+      : false;
     set({
       tasks,
       conflicts: recomputeConflicts(tasks, state.currentWeekStart),
       selectedCell: null,
+      highlightedTaskIds: focusedStillValid ? state.highlightedTaskIds : [],
+      focusedConflictId: focusedStillValid ? state.focusedConflictId : null,
     });
     persistState(get());
   },
 
-  selectCell: (cell) => set({ selectedCell: cell }),
+  selectCell: (cell) =>
+    set({
+      selectedCell: cell,
+      highlightedTaskIds: cell ? get().highlightedTaskIds : [],
+      focusedConflictId: cell ? get().focusedConflictId : null,
+      lastSaveError: cell ? get().lastSaveError : null,
+    }),
 
   highlightTasks: (ids) => set({ highlightedTaskIds: ids }),
 
-  clearHighlight: () => set({ highlightedTaskIds: [] }),
+  clearHighlight: () => set({ highlightedTaskIds: [], focusedConflictId: null }),
+
+  locateConflict: (conflictId) => {
+    if (!conflictId) {
+      set({ highlightedTaskIds: [], focusedConflictId: null });
+      return;
+    }
+    const state = get();
+    const idMap = buildConflictIdMap(state.conflicts);
+    const target = idMap.get(conflictId);
+    if (!target) {
+      set({ highlightedTaskIds: [], focusedConflictId: null });
+      return;
+    }
+    if (state.focusedConflictId === conflictId) {
+      set({ highlightedTaskIds: [], focusedConflictId: null });
+      return;
+    }
+    set({
+      focusedConflictId: conflictId,
+      highlightedTaskIds: target.affectedTaskIds.slice(),
+    });
+  },
+
+  setConflictPanelOpen: (open) => set({ conflictPanelOpen: open }),
+
+  setLastSaveError: (msg) => set({ lastSaveError: msg }),
 
   hydrate: () => {
     const saved = loadState();

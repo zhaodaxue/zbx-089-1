@@ -1,11 +1,11 @@
 import type { TaskSlot, RenderCell } from '@/types';
 import { TOTAL_TANKS, DAYS_PER_WEEK } from '@/types';
-import { addDays, isSameDay, toISODate } from '@/utils/dateUtils';
+import { addDays, toISODate, getTodayISO, isTodayISO } from '@/utils/dateUtils';
 
 export function buildRenderMatrix(
   weekStart: Date,
   tasks: TaskSlot[],
-  today: Date = new Date(),
+  todayISO: string = getTodayISO(),
 ): RenderCell[][] {
   const weekDates: string[] = [];
   for (let i = 0; i < DAYS_PER_WEEK; i++) {
@@ -28,7 +28,6 @@ export function buildRenderMatrix(
     for (let dayIdx = 0; dayIdx < DAYS_PER_WEEK; dayIdx++) {
       const date = weekDates[dayIdx];
       const slot = taskMap.get(`${tankId}-${date}`);
-      const dateObj = addDays(weekStart, dayIdx);
       row.push({
         tankId,
         date,
@@ -36,7 +35,7 @@ export function buildRenderMatrix(
         pmTask: slot?.pm?.[0],
         amDuplicateCount: slot?.am?.length ?? 0,
         pmDuplicateCount: slot?.pm?.length ?? 0,
-        isToday: isSameDay(dateObj, today),
+        isToday: isTodayISO(date, todayISO),
       });
     }
     matrix.push(row);

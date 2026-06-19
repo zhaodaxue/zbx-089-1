@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { buildRenderMatrix } from '@/core/scheduleRenderer';
-import { fromISODate, formatDateCN } from '@/utils/dateUtils';
+import { fromISODate, formatDateCN, getTodayISO, isTodayISO } from '@/utils/dateUtils';
 import { useWeekDates } from '@/hooks/useWeekDates';
 import TaskBlock from './TaskBlock';
 import { TOTAL_TANKS } from '@/types';
@@ -15,11 +15,14 @@ export default function WeekMatrix() {
     conflicts,
   } = useAppStore();
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   const weekStart = useMemo(() => fromISODate(currentWeekStart), [currentWeekStart]);
+  const todayISO = useMemo(() => getTodayISO(), [currentWeekStart]);
   const weekDates = useWeekDates(weekStart);
   const matrix = useMemo(
-    () => buildRenderMatrix(weekStart, tasks),
-    [weekStart, tasks],
+    () => buildRenderMatrix(weekStart, tasks, todayISO),
+    [weekStart, tasks, todayISO],
   );
 
   const conflictTaskIdSet = useMemo(() => {
@@ -29,6 +32,11 @@ export default function WeekMatrix() {
     }
     return s;
   }, [conflicts]);
+
+  const highlightedSet = useMemo(
+    () => new Set(highlightedTaskIds),
+    [highlightedTaskIds],
+  );
 
   const handleSlotClick = (tankId: number, date: string, period: 'AM' | 'PM') => {
     const existing = tasks.find(
@@ -42,21 +50,30 @@ export default function WeekMatrix() {
     });
   };
 
+  useEffect(() => {
+    if (highlightedTaskIds.length === 0 || !scrollRef.current) return;
+    const firstId = highlightedTaskIds[0];
+    const firstTask = tasks.find((t) => t.id === firstId);
+    if (!firstTask) return;
+    const sel: HTMLElement | null = scrollRef.current.querySelector(
+      `[data-cell="${firstTask.tankId}-${firstTask.date}"]`,
+    );
+    if (sel && 'scrollIntoView' in sel) {
+      sel.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }
+  }, [highlightedTaskIds, tasks]);
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border-2 border-[#7A3E1F]/25 bg-white shadow-xl">
+    <div
+      ref={scrollRef}
+      className="flex flex-col overflow-auto rounded-2xl border-2 border-[#7A3E1F]/25 bg-white shadow-xl"
+    >
       <div className="grid grid-cols-[80px_repeat(7,minmax(0,1fr))] border-b-2 border-[#7A3E1F]/25 bg-gradient-to-b from-[#F7E9CA] to-[#E8D4A8]/70">
         <div className="flex h-16 items-center justify-center border-r border-[#7A3E1F]/20 text-xs font-semibold text-[#7A3E1F]/80">
           缸号\日期
         </div>
         {weekDates.map((wd) => {
-          const isToday = weekDates.find((x) => x.isoDate === wd.isoDate)?.index ===
-            new Array(7).fill(0).findIndex((_, i) => {
-              const d = new Date();
-              const y = d.getFullYear();
-              const m = String(d.getMonth() + 1).padStart(2, '0');
-              const dd = String(d.getDate()).padStart(2, '0');
-              return `${y}-${m}-${dd}` === wd.isoDate;
-            });
+          const isToday = isTodayISO(wd.isoDate, todayISO);
           const isWeekend = wd.index >= 5;
           return (
             <div
@@ -75,6 +92,11 @@ export default function WeekMatrix() {
               >
                 {formatDateCN(wd.isoDate)}
               </span>
+              {isToday && (
+                <span className="mt-0.5 text-[10px] font-semibold text-[#B03A2E]">
+                  今天
+                </span>
+              )}
             </div>
           );
         })}
@@ -93,7 +115,7 @@ export default function WeekMatrix() {
               tankId={tankId}
               row={row}
               conflictTaskIdSet={conflictTaskIdSet}
-              highlightedTaskIds={highlightedTaskIds}
+              highlightedSet={highlightedSet}
               onSlotClick={handleSlotClick}
             />
           );
@@ -107,7 +129,7 @@ interface RowProps {
   tankId: number;
   row: ReturnType<typeof buildRenderMatrix>[number];
   conflictTaskIdSet: Set<string>;
-  highlightedTaskIds: string[];
+  highlightedSet: Set<string>;
   onSlotClick: (tankId: number, date: string, period: 'AM' | 'PM') => void;
 }
 
@@ -115,13 +137,9 @@ function RowFragment({
   tankId,
   row,
   conflictTaskIdSet,
-  highlightedTaskIds,
+  highlightedSet,
   onSlotClick,
 }: RowProps) {
-  const highlightedSet = useMemo(
-    () => new Set(highlightedTaskIds),
-    [highlightedTaskIds],
-  );
   return (
     <>
       <div
@@ -140,8 +158,13 @@ function RowFragment({
       {row.map((cell, dayIdx) => (
         <div
           key={`${tankId}-${cell.date}`}
+          data-cell={`${tankId}-${cell.date}`}
           className={`relative min-h-[96px] border-r border-[#7A3E1F]/10 last:border-r-0 ${
-            cell.isToday ? 'bg-[#FFF9E8]/70' : dayIdx >= 5 ? 'bg-[#FBF3DE]/40' : 'bg-white'
+            cell.isToday
+              ? 'bg-[#FFF9E8]/70'
+              : dayIdx >= 5
+                ? 'bg-[#FBF3DE]/40'
+                : 'bg-white'
           } ${tankId < 6 ? 'border-b border-dashed border-[#7A3E1F]/15' : ''} transition-colors hover:bg-[#F7E9CA]/40`}
         >
           {!cell.amTask && !cell.pmTask && (

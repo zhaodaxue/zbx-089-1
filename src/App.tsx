@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import WeekMatrix from '@/components/WeekMatrix';
 import ConflictSidebar from '@/components/ConflictSidebar';
+import ConflictPanel from '@/components/ConflictPanel';
 import TaskEditorModal from '@/components/TaskEditorModal';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -39,6 +40,7 @@ export default function App() {
         </footer>
       </div>
 
+      <ConflictPanel />
       <TaskEditorModal />
     </div>
   );
